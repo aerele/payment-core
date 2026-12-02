@@ -6,7 +6,7 @@
 import inspect
 import time
 from contextlib import contextmanager
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 
 import frappe
 from frappe import _
@@ -941,6 +941,26 @@ def is_subscription_reference(data):
 	if not frappe.get_meta(dt).has_field("is_a_subscription"):
 		return False
 	return bool(frappe.db.get_value(dt, dn, "is_a_subscription"))
+
+
+def safe_redirect_to(redirect_to: str | None) -> str:
+	"""Return redirect_to if it is a same-site path, else "".
+
+	The payment result pages are guest-reachable, so their query string is
+	attacker input. Browsers strip control characters (raw or %XX-encoded,
+	e.g. /%09/) and can then read a "local" path as scheme-relative, so the
+	decoded form is checked too.
+	"""
+	redirect_to = redirect_to or ""
+	is_local_route = all(
+		candidate.startswith("/")
+		and not candidate.startswith("//")
+		and not candidate.startswith("/\\")
+		and ":" not in candidate
+		and not any(ord(ch) < 32 or ch.isspace() for ch in candidate)
+		for candidate in (redirect_to, unquote(redirect_to))
+	)
+	return redirect_to if is_local_route else ""
 
 
 def success_redirect(metadata=None, reference_doctype=None, reference_docname=None):
