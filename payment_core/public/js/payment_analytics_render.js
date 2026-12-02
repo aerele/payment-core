@@ -1,9 +1,8 @@
 // Copyright (c) Frappe Technologies Pvt. Ltd. and contributors
 // License: MIT
 //
-// Shared renderer for the Payment Analytics report. Consumed by the
-// payment-analytics desk page and the workspace "Payment Analytics" custom
-// block, so both surfaces render identical markup and cannot drift.
+// Shared renderer for the Payment Analytics report, used by the workspace
+// Custom HTML Blocks so they render identical markup.
 //
 // Usage:
 //   PaymentAnalyticsRender.render(container_element, data, { currency });
@@ -20,7 +19,7 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 	}
 
 	static pill(label, color) {
-		return `<span class="indicator-pill ${this.esc(color || "gray")}">${this.esc(
+		return `<span class="es-badge" data-theme="${this.esc(color || "gray")}">${this.esc(
 			label || "—"
 		)}</span>`;
 	}
@@ -49,7 +48,7 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 			<h3>${this.esc(title)}</h3>
 			${
 				rows.length
-					? `<div class="payment-table-wrap"><table class="table table-bordered">
+					? `<div class="payment-table-wrap"><table class="table">
 						<thead><tr>${headers.map((h) => `<th>${this.esc(h)}</th>`).join("")}</tr></thead>
 						<tbody>${rows
 							.map(
@@ -91,13 +90,12 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 							<div class="payment-gateway-health">
 								${
 									gateway.healthy
-										? `<span class="indicator-pill green">${__(
-												"Healthy"
-										  )}</span>`
-										: (gateway.warnings || [])
+										? this.pill(__("Healthy"), "green")
+										: this.pill(__("Needs attention"), "orange") +
+										  (gateway.warnings || [])
 												.map(
 													(w) =>
-														`<div class="text-warning">${this.esc(
+														`<div class="payment-gateway-warning">${this.esc(
 															w
 														)}</div>`
 												)
@@ -170,7 +168,7 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 					row.reference_docname || row.name
 				),
 				this.money(row.amount, row.currency || currency),
-				`<span class="text-danger">${this.esc(row.error_message || "—")}</span>`,
+				`<span class="payment-error">${this.esc(row.error_message || "—")}</span>`,
 			]),
 			__("No failed payments.")
 		);
@@ -269,7 +267,7 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 	static style() {
 		// The Custom HTML Blocks inline these rules in their own <style>:
 		// shadow roots cannot reach app stylesheets.
-		return `.payment-analytics-dashboard{display:flex;flex-direction:column;gap:var(--margin-md);padding:var(--padding-md) 0;color:var(--ink-gray-9)}
+		return `.payment-analytics-dashboard{display:flex;flex-direction:column;gap:var(--margin-md);padding:var(--padding-md) 0;color:var(--ink-gray-9);--charts-label-color:var(--ink-gray-5);--charts-axis-line-color:var(--outline-gray-1);--charts-legend-label:var(--ink-gray-6);--charts-legend-value:var(--ink-gray-6);--charts-tooltip-title:var(--ink-gray-5);--charts-tooltip-label:var(--ink-gray-5);--charts-tooltip-value:var(--ink-gray-9);--charts-tooltip-bg:var(--surface-base);--charts-dataset-circle-stroke:var(--surface-base)}
 .payment-analytics-context{display:flex;flex-wrap:wrap;gap:var(--margin-md);color:var(--ink-gray-5);font-size:var(--text-sm)}
 .payment-card{padding:var(--padding-md);background:var(--surface-base);border:1px solid var(--outline-gray-1);border-radius:var(--border-radius);box-shadow:var(--shadow-xs)}
 .payment-card h3{margin:0 0 var(--margin-sm);font-size:var(--text-md);font-weight:var(--weight-semibold);color:var(--ink-gray-8)}
@@ -285,6 +283,8 @@ window.PaymentAnalyticsRender = class PaymentAnalyticsRender {
 .payment-gateway-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--margin-sm)}
 .payment-gateway{padding:var(--padding-sm);border:1px solid var(--outline-gray-1);border-radius:var(--border-radius);background:var(--surface-base)}
 .payment-gateway-health{margin-top:var(--margin-xs);font-size:var(--text-sm);color:var(--ink-gray-5)}
+.payment-gateway-warning{margin-top:var(--margin-xs)}
+.payment-error{color:var(--ink-red-4)}
 .payment-list-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--margin-md)}
 .payment-section{min-width:0}
 .payment-table-wrap{overflow-x:auto}
