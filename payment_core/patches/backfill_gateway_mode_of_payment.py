@@ -3,6 +3,8 @@
 
 import frappe
 
+from payment_core.gateway_accounts import uses_child_accounts
+
 
 def execute():
 	"""Backfill: create the gateway's Mode of Payment for existing PGAs.
@@ -18,7 +20,7 @@ def execute():
 	own savepoint, failures roll back, land in Error Log and the patch
 	moves on.
 	"""
-	if not frappe.db.exists("DocType", "Payment Gateway Account"):
+	if not frappe.db.exists("DocType", "Payment Gateway Account") or uses_child_accounts():
 		return
 
 	from payment_core.mode_of_payment import sync_for_gateway_account

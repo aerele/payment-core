@@ -67,7 +67,9 @@ def _gateway_payment_entry_exists():
 	only gateway-backed requests count as gateway payments. One joined,
 	first-row-stopping query - a name list would grow with every request on
 	a busy site."""
-	if not frappe.db.table_exists("Payment Request"):
+	if not frappe.db.table_exists("Payment Request") or not frappe.db.has_column(
+		"Payment Request", "payment_gateway"
+	):
 		return False
 	PaymentEntry = frappe.qb.DocType("Payment Entry")
 	PaymentRequest = frappe.qb.DocType("Payment Request")

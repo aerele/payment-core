@@ -13,8 +13,21 @@ before_uninstall = "payment_core.install.before_uninstall"
 
 # Gateway-only mode: suppress the shared ledger from schema sync, purge leftovers.
 before_migrate = ["payment_core.ledger_gate.suppress_ledger_module"]
-after_migrate = ["payment_core.ledger_gate.purge_ledger", "payment_core.onboarding.sync_onboarding_steps"]
-after_sync = ["payment_core.ledger_gate.purge_ledger", "payment_core.onboarding.sync_onboarding_steps"]
+after_migrate = [
+	"payment_core.ledger_gate.purge_ledger",
+	"payment_core.gateway_accounts.setup",
+	"payment_core.onboarding.sync_onboarding_steps",
+]
+after_sync = [
+	"payment_core.ledger_gate.purge_ledger",
+	"payment_core.gateway_accounts.setup",
+	"payment_core.onboarding.sync_onboarding_steps",
+]
+# ERPNext installed after payment_core: give it the gateway account schema it expects
+after_app_install = "payment_core.gateway_accounts.after_app_install"
+
+before_request = ["payment_core.overrides.load_payment_request_overrides"]
+before_job = ["payment_core.overrides.load_payment_request_overrides"]
 
 # Web Form payments, plus the ERPNext-only Payment Request extension.
 extend_doctype_class = {
@@ -29,6 +42,12 @@ override_whitelisted_methods = {
 doc_events = {
 	"Custom Field": {
 		"on_trash": "payment_core.field_mapping.on_custom_field_trash",
+	},
+	"Payment Gateway": {
+		"on_update": [
+			"payment_core.gateway_accounts.clear_other_defaults",
+			"payment_core.mode_of_payment.sync_for_gateway",
+		],
 	},
 	"Payment Gateway Account": {
 		"on_update": "payment_core.mode_of_payment.sync_for_gateway_account",

@@ -20,7 +20,9 @@ if ERPNext_INSTALLED:
 	import erpnext.accounts.doctype.payment_request.payment_request as erpnext_payment_request
 
 	import payment_core.utils as payment_core_utils
+	from payment_core.gateway_accounts import get_gateway_account
 	from payment_core.overrides.payment_request import PaymentRequest as OverridePaymentRequest
+	from payment_core.tests.gateway_account_utils import make_gateway_account
 
 
 @skipUnless(ERPNext_INSTALLED, "ERPNext Payment Request integration is optional")
@@ -194,17 +196,8 @@ class TestPaymentRequestOverride(FrappeTestCase):
 
 		if not frappe.db.exists("Payment Gateway", "PayTest"):
 			create_payment_gateway("PayTest")
-		if not frappe.db.exists("Payment Gateway Account", {"is_default": 1}):
-			frappe.get_doc(
-				{
-					"doctype": "Payment Gateway Account",
-					"payment_gateway": "PayTest",
-					"company": company,
-					"payment_account": f"Cash - {abbr}",
-					"currency": company_currency,
-					"is_default": 1,
-				}
-			).insert(ignore_permissions=True)
+		if not get_gateway_account(company=company):
+			make_gateway_account("PayTest", company, f"Cash - {abbr}", is_default=1)
 
 		customer = frappe.db.get_value("Customer", {}, "name")
 		item = frappe.db.get_value("Item", {"is_sales_item": 1}, "name")
