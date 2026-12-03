@@ -19,15 +19,36 @@ ACCOUNT_TYPES = ("Bank", "Cash", "Receivable")
 
 
 def sync_for_gateway_account(doc, method=None):
-	"""on_update: keep the gateway's Mode of Payment account row in sync.
+	"""on_update of a standalone Payment Gateway Account (ERPNext version-16).
 
 	Runs on insert too (insert fires after_insert then on_update), so no
-	after_insert hook is needed. Skips accounts whose type the Mode of
-	Payment would reject, never overwrites a user-managed row, and returns
-	early when nothing changed.
+	after_insert hook is needed.
 	"""
-	name = doc.payment_gateway
-	if not name or not doc.company or not doc.payment_account:
+	sync_account(doc.payment_gateway, doc.company, doc.payment_account, _previous_payment_account(doc))
+
+
+def sync_for_gateway(doc, method=None):
+	"""on_update of a Payment Gateway whose accounts are child rows (ERPNext develop)."""
+	rows = doc.get("payment_gateway_account") or []
+	if not rows:
+		return
+	before = doc.get_doc_before_save()
+	previous = (
+		{row.name: row.payment_account for row in (before.get("payment_gateway_account") or [])}
+		if before
+		else {}
+	)
+	for row in rows:
+		sync_account(doc.name, row.company, row.payment_account, previous.get(row.name))
+
+
+def sync_account(name, company, payment_account, previous_account=None):
+	"""Keep the gateway's Mode of Payment account row in sync with one account.
+
+	Skips accounts whose type the Mode of Payment would reject, never
+	overwrites a user-managed row, and returns early when nothing changed.
+	"""
+	if not name or not company or not payment_account:
 		return
 
 	# Mode of Payment validates each account as an enabled, non-group
@@ -37,7 +58,7 @@ def sync_for_gateway_account(doc, method=None):
 	# or the backfill patch's migrate — down with it. Skip and log instead,
 	# mirroring ERPNext's own rejection reasons.
 	account = frappe.db.get_value(
-		"Account", doc.payment_account, ["account_type", "is_group", "disabled"], as_dict=True
+		"Account", payment_account, ["account_type", "is_group", "disabled"], as_dict=True
 	)
 	reason = None
 	if not account:
@@ -51,9 +72,9 @@ def sync_for_gateway_account(doc, method=None):
 	if reason:
 		frappe.logger("payment_core").info(
 			"mode of payment: skipping %s for gateway %s — %s: %s",
-			doc.company,
+			company,
 			name,
-			doc.payment_account,
+			payment_account,
 			reason,
 		)
 		return
@@ -65,26 +86,28 @@ def sync_for_gateway_account(doc, method=None):
 				"mode_of_payment": name,
 				"type": "Bank",
 				"enabled": 1,
-				"accounts": [{"company": doc.company, "default_account": doc.payment_account}],
+				"accounts": [{"company": company, "default_account": payment_account}],
 			}
 		)
+		# hook-driven sync: the user saving the gateway account may lack Mode of Payment write
 		mop.save(ignore_permissions=True)
 		return
 
 	mop = frappe.get_doc("Mode of Payment", name)
-	row = next((r for r in mop.accounts if r.company == doc.company), None)
+	row = next((r for r in mop.accounts if r.company == company), None)
 	if row:
 		# never overwrite a user-managed row: only track the account this
 		# hook itself put there (the old payment_account). The first PGA per
 		# company wins; a second currency for the same company keeps the
 		# original row (the MOP allows one account per company).
-		old_account = _previous_payment_account(doc)
-		if row.default_account == old_account and row.default_account != doc.payment_account:
-			row.default_account = doc.payment_account
+		if row.default_account == previous_account and row.default_account != payment_account:
+			row.default_account = payment_account
+			# hook-driven sync: the user saving the gateway account may lack Mode of Payment write
 			mop.save(ignore_permissions=True)
 		return
 
-	mop.append("accounts", {"company": doc.company, "default_account": doc.payment_account})
+	mop.append("accounts", {"company": company, "default_account": payment_account})
+	# hook-driven sync: the user saving the gateway account may lack Mode of Payment write
 	mop.save(ignore_permissions=True)
 
 

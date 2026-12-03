@@ -16,6 +16,7 @@ from payment_core.mode_of_payment import (
 	get_mode_of_payment_for_gateway,
 	sync_for_gateway_account,
 )
+from payment_core.tests.gateway_account_utils import make_gateway_account, update_gateway_account
 
 ERPNext_INSTALLED = frappe.db.exists("DocType", "Payment Request")
 
@@ -66,18 +67,7 @@ class TestGatewayModeOfPayment(FrappeTestCase):
 		return gateway
 
 	def _make_pga(self, gateway, company, account):
-		return (
-			frappe.get_doc(
-				{
-					"doctype": "Payment Gateway Account",
-					"payment_gateway": gateway,
-					"company": company,
-					"payment_account": account,
-				}
-			)
-			.insert(ignore_permissions=True)
-			.name
-		)
+		return make_gateway_account(gateway, company, account)
 
 	def test_pga_insert_creates_mode_of_payment(self):
 		company = self._ensure_company(
@@ -114,16 +104,8 @@ class TestGatewayModeOfPayment(FrappeTestCase):
 		self._make_pga(gateway, company, inr)
 		# the autoname is gateway-currency-abbr, so a second PGA for the same
 		# gateway+company needs its own currency to exist alongside
-		pga2 = frappe.get_doc(
-			{
-				"doctype": "Payment Gateway Account",
-				"payment_gateway": gateway,
-				"company": company,
-				"payment_account": usd,
-				"currency": "USD",
-			}
-		).insert(ignore_permissions=True)
-		self.assertTrue(frappe.db.exists("Payment Gateway Account", pga2.name))
+		pga2 = make_gateway_account(gateway, company, usd, currency="USD")
+		self.assertTrue(frappe.db.exists("Payment Gateway Account", pga2))
 
 		mop = frappe.get_doc("Mode of Payment", gateway)
 		rows = [r for r in mop.accounts if r.company == company]
@@ -161,7 +143,7 @@ class TestGatewayModeOfPayment(FrappeTestCase):
 		# so same gateway + same currency would collide). Each creates its own
 		# MOP; the "keep first" logic applies when the SAME gateway is saved
 		# twice for the same company (below)
-		self._make_pga(gateway1, company, account1)
+		pga_name = self._make_pga(gateway1, company, account1)
 		self._make_pga(gateway2, company, account2)
 
 		mop1 = frappe.get_doc("Mode of Payment", gateway1)
@@ -174,14 +156,8 @@ class TestGatewayModeOfPayment(FrappeTestCase):
 		# MOP row follows the change — that's the sync working correctly.
 		# A different company or gateway would append instead.
 		account3 = self._bank_account(company, f"Bank EUR - {abbr}")
-		pga_name = frappe.db.get_value(
-			"Payment Gateway Account", {"payment_gateway": gateway1, "company": company}
-		)
-		doc = frappe.get_doc("Payment Gateway Account", pga_name)
-		doc.payment_account = account3
-		# save() stores the before-save snapshot the sync needs, then fires
-		# on_update which calls sync_for_gateway_account
-		doc.save(ignore_permissions=True)
+		# save() stores the before-save snapshot the sync needs, then fires on_update
+		update_gateway_account(pga_name, payment_account=account3)
 
 		mop = frappe.get_doc("Mode of Payment", gateway1)
 		rows = [r for r in mop.accounts if r.company == company]

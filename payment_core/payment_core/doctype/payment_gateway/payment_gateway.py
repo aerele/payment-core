@@ -3,6 +3,9 @@
 
 from frappe.model.document import Document
 
+from payment_core.gateway_accounts import validate_gateway
+
 
 class PaymentGateway(Document):
-	pass
+	def validate(self):
+		validate_gateway(self)
