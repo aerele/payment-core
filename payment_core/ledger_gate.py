@@ -15,8 +15,13 @@ two halves:
   sync) removes any leftovers: doctypes with their tables and ledger-only
   Page/Report artifacts.
 
-Both halves are idempotent and no-ops on full-ledger sites.
+Both halves are idempotent and no-ops on full-ledger sites. The pre-sync half
+is best effort: a module-cache rebuild between ``before_install`` and the sync
+(Frappe saves a Module Def per module there) can restore the module, so the
+post-sync half must be able to remove everything on its own.
 """
+
+from contextlib import contextmanager
 
 import frappe
 from frappe import _
@@ -59,28 +64,47 @@ def purge_ledger():
 		return
 	# raises before any drop when payment history exists
 	_raise_on_non_empty_ledger()
+	# install and migrate run as Administrator, so no permission bypass is needed
 	for doctype in LEDGER_DOCTYPES:
 		if frappe.db.exists("DocType", doctype):
-			frappe.delete_doc("DocType", doctype, force=True, ignore_permissions=True)
-		elif frappe.db.table_exists(doctype):
-			# drop orphan tables left by an install race so the site converges
+			frappe.delete_doc("DocType", doctype, force=True)
+		# deleting a DocType keeps its table, and an install race can leave one
+		# without its DocType: drop it so the site converges in this run
+		if frappe.db.table_exists(doctype, cached=False):
 			frappe.db.sql_ddl(
 				f"drop table if exists `tab{doctype}`"
 			)  # nosemgrep: python.lang.security.audit.formatted-sql-query.unsafe
-	# system context by design: migrate-time cleanup of standard artifacts
-	for name in {LEDGER_REPORT, *frappe.get_all("Report", filters={"module": LEDGER_MODULE}, pluck="name")}:
-		if frappe.db.exists("Report", name):
-			frappe.delete_doc("Report", name, force=True, ignore_permissions=True)
-	# system context by design: same for ledger module pages
-	for name in {LEDGER_PAGE, *frappe.get_all("Page", filters={"module": LEDGER_MODULE}, pluck="name")}:
-		if frappe.db.exists("Page", name):
-			frappe.delete_doc("Page", name, force=True, ignore_permissions=True)
+	with _schema_sync():
+		for name in {
+			LEDGER_REPORT,
+			*frappe.get_all("Report", filters={"module": LEDGER_MODULE}, pluck="name"),
+		}:
+			if frappe.db.exists("Report", name):
+				frappe.delete_doc("Report", name, force=True)
+		for name in {LEDGER_PAGE, *frappe.get_all("Page", filters={"module": LEDGER_MODULE}, pluck="name")}:
+			if frappe.db.exists("Page", name):
+				frappe.delete_doc("Page", name, force=True)
 	# remove ledger doctype links from the Payment Core workspace so the
 	# sidebar doesn't show links to doctypes that don't exist on this site
 	_purge_workspace_ledger_links()
 	frappe.logger().info(
 		"payment_core gateway-only mode: %s", gateway_only_reason() or "own payment flow declared"
 	)
+
+
+@contextmanager
+def _schema_sync():
+	"""Frappe deletes standard Reports and Pages only while migrating.
+
+	purge_ledger runs from after_migrate and, during install, from after_sync;
+	both are schema syncs, so mark the delete as one and restore the flag after.
+	"""
+	in_migrate = frappe.flags.in_migrate
+	frappe.flags.in_migrate = True
+	try:
+		yield
+	finally:
+		frappe.flags.in_migrate = in_migrate
 
 
 def _purge_workspace_ledger_links():
