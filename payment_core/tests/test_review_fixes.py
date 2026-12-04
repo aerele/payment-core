@@ -50,7 +50,9 @@ class TestPurgeDataLossGuard(FrappeTestCase):
 	def test_purge_raises_when_ledger_has_rows(self):
 		from payment_core.ledger_gate import purge_ledger
 
-		# any non-empty ledger table must block the purge
+		# any non-empty ledger table must block the purge; a new CI site has no rows of its own,
+		# and an unblocked purge would drop the ledger for every later test
+		_make_transaction()
 		with patch("payment_core.ledger_gate.is_gateway_only", return_value=True):
 			with self.assertRaises(frappe.ValidationError):
 				purge_ledger()

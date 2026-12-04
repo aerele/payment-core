@@ -16,6 +16,7 @@ from payment_core.ledger_gate import (
 )
 from payment_core.mode import (
 	LEDGER_DOCTYPES,
+	LEDGER_MODULE,
 	LEDGER_PAGE,
 	LEDGER_REPORT,
 	gateway_only_reason,
@@ -172,6 +173,66 @@ class TestPurgeLedger(FrappeTestCase):
 		):
 			purge_ledger()
 		delete_doc.assert_not_called()
+
+	def test_tables_are_dropped_with_their_doctypes(self):
+		# deleting a DocType keeps its table; the purge must not leave it for the next migrate
+		dropped = []
+		with (
+			patch(f"{GATE}.is_gateway_only", return_value=True),
+			patch(f"{GATE}._raise_on_non_empty_ledger"),
+			patch("frappe.db.exists", side_effect=lambda doctype, name: doctype == "DocType"),
+			patch("frappe.db.table_exists", return_value=True),
+			patch("frappe.delete_doc"),
+			patch("frappe.db.sql_ddl", side_effect=dropped.append),
+			patch("frappe.get_all", return_value=[]),
+			patch(f"{GATE}._purge_workspace_ledger_links"),
+		):
+			purge_ledger()
+
+		self.assertEqual(dropped, [f"drop table if exists `tab{doctype}`" for doctype in LEDGER_DOCTYPES])
+
+	def test_install_removes_standard_report_and_page(self):
+		# a module-cache rebuild during install can let the ledger Report and Page sync;
+		# Frappe refuses to delete standard ones outside a migrate
+		report = f"_Test Ledger Report {frappe.generate_hash(length=6)}"
+		page = f"_test-ledger-page-{frappe.generate_hash(length=6)}"
+		# db_insert: saving standard records needs developer mode
+		frappe.get_doc(
+			{
+				"doctype": "Report",
+				"name": report,
+				"report_name": report,
+				"ref_doctype": "ToDo",
+				"report_type": "Report Builder",
+				"is_standard": "Yes",
+				"module": LEDGER_MODULE,
+			}
+		).db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "Page",
+				"name": page,
+				"page_name": page,
+				"title": page,
+				"standard": "Yes",
+				"module": LEDGER_MODULE,
+			}
+		).db_insert()
+
+		with (
+			patch(f"{GATE}.is_gateway_only", return_value=True),
+			patch(f"{GATE}._raise_on_non_empty_ledger"),
+			# never drop real ledger tables from a test
+			patch(f"{GATE}.LEDGER_DOCTYPES", ()),
+			patch(f"{GATE}._purge_workspace_ledger_links"),
+			patch.dict(frappe.local.conf, {"developer_mode": 0}),
+			patch.dict(frappe.flags, {"in_install": "payment_core", "in_migrate": False}),
+		):
+			purge_ledger()
+			self.assertFalse(frappe.flags.in_migrate)
+
+		self.assertFalse(frappe.db.exists("Report", report))
+		self.assertFalse(frappe.db.exists("Page", page))
 
 
 @skipUnless("erpnext" in frappe.get_installed_apps(), "erpnext CI leg only")
