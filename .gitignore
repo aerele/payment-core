@@ -11,3 +11,7 @@ build/
 .idea/
 *.log
 payment_core/public/node_modules
+
+# payment status page build (bench build runs it)
+payment_core/public/frontend
+payment_core/www/payment-status.html

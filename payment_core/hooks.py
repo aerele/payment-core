@@ -29,6 +29,11 @@ after_app_install = "payment_core.gateway_accounts.after_app_install"
 before_request = ["payment_core.overrides.load_payment_request_overrides"]
 before_job = ["payment_core.overrides.load_payment_request_overrides"]
 
+# Payment status page (/payment-status): provider apps may answer for their own
+# flows with payment_status_providers = ["app.module.fn"], where
+# fn(reference_doctype, reference_docname, transaction) returns a status dict or None.
+# See payment_core.payment_status.
+
 # Web Form payments, plus the ERPNext-only Payment Request extension.
 extend_doctype_class = {
 	"Web Form": "payment_core.overrides.payment_webform.PaymentWebForm",
