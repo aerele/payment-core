@@ -2,6 +2,11 @@
   "name": "payment_core",
   "version": "0.0.1",
   "private": true,
+  "scripts": {
+    "postinstall": "cd frontend && yarn install --check-files",
+    "dev": "cd frontend && yarn dev",
+    "build": "cd frontend && yarn build"
+  },
   "dependencies": {
     "@vue-flow/background": "1.2.0",
     "@vue-flow/core": "1.26.0",
