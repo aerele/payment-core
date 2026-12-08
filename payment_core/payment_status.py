@@ -23,9 +23,11 @@ from urllib.parse import parse_qsl, urlencode
 import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import get_url
+from frappe.utils.pdf import get_pdf
 from frappe.utils.verified_command import get_secret
 
 from payment_core.payment_ledger.status_flow import PaymentTransactionStatus
+from payment_core.payment_receipt import get_receipt_entry, render_receipt
 from payment_core.utils import reconcile_reference_payments, safe_redirect_to
 
 STATUS_HOOK = "payment_status_providers"
@@ -40,6 +42,8 @@ REFUNDED = "refunded"
 NOT_APPLIED = "not_applied"
 INVALID = "invalid"
 STATES = (SUCCESS, PARTIALLY_PAID, PENDING, FAILED, CANCELLED, REFUNDED, NOT_APPLIED)
+# a receipt is offered only once money was received
+RECEIPT_STATES = (SUCCESS, PARTIALLY_PAID)
 
 # what the page may show; payer details and gateway error text never leave the server
 FIELDS = (
@@ -106,7 +110,42 @@ def get_status(params: str) -> dict:
 		return {"state": INVALID}
 
 	status["redirect_to"] = safe_redirect_to(values.get("redirect_to"))
+	status["has_receipt"] = bool(_receipt_entry(values, status))
 	return status
+
+
+@frappe.whitelist(  # nosemgrep: rules.security.guest-whitelisted-method
+	methods=["GET"],
+	allow_guest=True,
+)
+@rate_limit(limit=30, seconds=60)
+def download_receipt(params: str):
+	"""The payment receipt PDF behind a signed status-page query string."""
+	values = verify_params(params) or {}
+	status = (
+		resolve_status(values["doctype"], values["docname"], values.get("transaction"))
+		if values.get("doctype") and values.get("docname")
+		else None
+	)
+	entry = _receipt_entry(values, status)
+	if not entry:
+		raise frappe.DoesNotExistError
+	frappe.local.response.filename = f"{entry}.pdf"
+	frappe.local.response.filecontent = get_pdf(render_receipt(entry))
+	frappe.local.response.type = "pdf"
+
+
+def _receipt_entry(values, status):
+	"""The Payment Entry a paid Payment Request's receipt is printed from, or None."""
+	if (
+		not values
+		or not status
+		or status["state"] not in RECEIPT_STATES
+		or values.get("doctype") != "Payment Request"
+		or "erpnext" not in frappe.get_installed_apps()
+	):
+		return None
+	return get_receipt_entry(values["docname"])
 
 
 def verify_params(params):

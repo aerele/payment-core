@@ -63,7 +63,21 @@
 						@click="go(status.redirect_to || '/')"
 					/>
 					<Button
-						v-if="status.state !== 'invalid' && status.state !== 'pending'"
+						v-if="status.has_receipt"
+						variant="subtle"
+						size="md"
+						:label="__('Download receipt')"
+						@click="go(receiptUrl)"
+					>
+						<template #prefix><LucideDownload class="size-4" /></template>
+					</Button>
+					<!-- the receipt replaces Print once it exists -->
+					<Button
+						v-if="
+							!status.has_receipt &&
+							status.state !== 'invalid' &&
+							status.state !== 'pending'
+						"
 						variant="ghost"
 						size="md"
 						:label="__('Print')"
@@ -89,6 +103,7 @@ import LucideCircleAlert from "~icons/lucide/circle-alert";
 import LucideCircleCheck from "~icons/lucide/circle-check";
 import LucideCircleDashed from "~icons/lucide/circle-dashed";
 import LucideCircleX from "~icons/lucide/circle-x";
+import LucideDownload from "~icons/lucide/download";
 import LucideLink2Off from "~icons/lucide/link-2-off";
 import LucideLoaderCircle from "~icons/lucide/loader-circle";
 import LucidePrinter from "~icons/lucide/printer";
@@ -182,6 +197,10 @@ const view = computed(() => {
 	}
 	return current;
 });
+
+const receiptUrl = `/api/method/payment_core.payment_status.download_receipt?params=${encodeURIComponent(
+	window.location.search.slice(1)
+)}`;
 
 const amount = computed(() => formatAmount(status.value?.amount, status.value?.currency));
 
