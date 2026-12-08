@@ -210,7 +210,7 @@ class TestStatusEndpoint(FrappeTestCase):
 		):
 			status = get_status(query)
 		reconcile.assert_called_once_with("Note", "NOTE-1", retries=0, delay=0)
-		self.assertEqual(status, {"state": SUCCESS, "redirect_to": "/orders"})
+		self.assertEqual(status, {"state": SUCCESS, "redirect_to": "/orders", "has_receipt": False})
 
 	def test_settled_payments_are_not_rechecked(self):
 		with (

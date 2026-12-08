@@ -17,14 +17,22 @@ after_migrate = [
 	"payment_core.ledger_gate.purge_ledger",
 	"payment_core.gateway_accounts.setup",
 	"payment_core.onboarding.sync_onboarding_steps",
+	"payment_core.payment_receipt.setup_print_format",
 ]
 after_sync = [
 	"payment_core.ledger_gate.purge_ledger",
 	"payment_core.gateway_accounts.setup",
 	"payment_core.onboarding.sync_onboarding_steps",
+	"payment_core.payment_receipt.setup_print_format",
 ]
-# ERPNext installed after payment_core: give it the gateway account schema it expects
-after_app_install = "payment_core.gateway_accounts.after_app_install"
+# ERPNext installed after payment_core: give it the gateway account schema and receipt it expects
+after_app_install = [
+	"payment_core.gateway_accounts.after_app_install",
+	"payment_core.payment_receipt.after_app_install",
+]
+
+# the payment receipt template reads its data through this
+jinja = {"methods": ["payment_core.payment_receipt.get_receipt_context"]}
 
 before_request = ["payment_core.overrides.load_payment_request_overrides"]
 before_job = ["payment_core.overrides.load_payment_request_overrides"]

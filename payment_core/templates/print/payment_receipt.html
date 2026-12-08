@@ -1,0 +1,76 @@
+{%- set r = get_receipt_context(doc) -%}
+<style>
+	.pc-receipt { font-family: Inter, "Helvetica Neue", Arial, sans-serif; color: #1f2328; font-size: 12px; line-height: 1.5; max-width: 720px; margin: 0 auto; }
+	.pc-receipt .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #1f2328; padding-bottom: 12px; }
+	.pc-receipt .pc-logo { max-height: 56px; max-width: 160px; }
+	.pc-receipt .pc-company { text-align: right; }
+	.pc-receipt .pc-company-name { font-size: 15px; font-weight: 600; }
+	.pc-receipt .pc-address { color: #59636e; font-size: 11px; }
+	.pc-receipt h1 { font-size: 18px; letter-spacing: 0.08em; text-align: center; margin: 18px 0 14px; }
+	.pc-receipt .pc-meta { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+	.pc-receipt .pc-meta td { padding: 3px 0; vertical-align: top; }
+	.pc-receipt .pc-label { color: #59636e; width: 130px; }
+	.pc-receipt .pc-lines { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+	.pc-receipt .pc-lines th { text-align: left; font-weight: 600; border-bottom: 1px solid #d1d9e0; padding: 6px 4px; }
+	.pc-receipt .pc-lines td { border-bottom: 1px solid #eef1f4; padding: 6px 4px; }
+	.pc-receipt .pc-lines .pc-num { text-align: right; white-space: nowrap; }
+	.pc-receipt .pc-total td { font-weight: 600; border-bottom: 0; }
+	.pc-receipt .pc-paid td { font-size: 14px; font-weight: 700; border-top: 2px solid #1f2328; border-bottom: 0; }
+	.pc-receipt .pc-footer { margin-top: 28px; color: #59636e; font-size: 11px; text-align: center; }
+</style>
+<div class="pc-receipt">
+	<div class="pc-head">
+		<div>{% if r.company_logo %}<img class="pc-logo" src="{{ r.company_logo|e }}" alt="">{% endif %}</div>
+		<div class="pc-company">
+			<div class="pc-company-name">{{ r.company|e }}</div>
+			{% if r.company_address %}<div class="pc-address">{{ r.company_address }}</div>{% endif %}
+		</div>
+	</div>
+
+	<h1>{{ _("PAYMENT RECEIPT") }}</h1>
+
+	<table class="pc-meta">
+		<tr>
+			<td class="pc-label">{{ _("Receipt No") }}</td><td>{{ r.receipt_no }}</td>
+			<td class="pc-label">{{ _("Date") }}</td><td>{{ r.date }}</td>
+		</tr>
+		{% if r.received_from %}
+		<tr>
+			<td class="pc-label">{{ _("Received from") }}</td><td colspan="3">{{ r.received_from|e }}</td>
+		</tr>
+		{% endif %}
+		{# rows added by other apps through the payment_receipt_context hook, two to a line #}
+		{% for pair in r.details|batch(2) %}
+		<tr>
+			{% for row in pair %}<td class="pc-label">{{ row.label|e }}</td><td>{{ row.value|e }}</td>{% endfor %}
+			{% if pair|length == 1 %}<td></td><td></td>{% endif %}
+		</tr>
+		{% endfor %}
+		{% if r.reference_name %}
+		<tr>
+			<td class="pc-label">{{ _("Against") }}</td>
+			<td colspan="3">{{ _(r.reference_doctype) }} {{ r.reference_name|e }}{% if r.payment_request %} ({{ _("Payment Request") }} {{ r.payment_request|e }}){% endif %}</td>
+		</tr>
+		{% endif %}
+	</table>
+
+	<table class="pc-lines">
+		{% if r.lines %}
+		<tr><th>{{ _("Description") }}</th><th class="pc-num">{{ _("Qty") }}</th><th class="pc-num">{{ _("Amount") }}</th></tr>
+		{% for line in r.lines %}
+		<tr><td>{{ line.item_name|e }}</td><td class="pc-num">{{ line.qty|int if line.qty == line.qty|int else line.qty }}</td><td class="pc-num">{{ line.amount }}</td></tr>
+		{% endfor %}
+		{% if r.taxes %}<tr><td colspan="2">{{ _("Taxes and charges") }}</td><td class="pc-num">{{ r.taxes }}</td></tr>{% endif %}
+		{% if r.total %}<tr class="pc-total"><td colspan="2">{{ _("Total") }}</td><td class="pc-num">{{ r.total }}</td></tr>{% endif %}
+		{% endif %}
+		<tr class="pc-paid"><td colspan="2">{{ _("Amount paid") }}</td><td class="pc-num">{{ r.amount }}</td></tr>
+	</table>
+
+	<table class="pc-meta">
+		<tr><td class="pc-label">{{ _("Amount in words") }}</td><td>{{ r.in_words }}</td></tr>
+		{% if r.mode_of_payment %}<tr><td class="pc-label">{{ _("Mode of payment") }}</td><td>{{ r.mode_of_payment|e }}</td></tr>{% endif %}
+		{% if r.transaction_ref %}<tr><td class="pc-label">{{ _("Transaction ref") }}</td><td>{{ r.transaction_ref|e }}</td></tr>{% endif %}
+	</table>
+
+	<div class="pc-footer">{{ _("This is a computer-generated receipt and needs no signature.") }}</div>
+</div>
