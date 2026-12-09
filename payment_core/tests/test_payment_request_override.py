@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.model.base_document import get_controller
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
 ERPNext_INSTALLED = "erpnext" in frappe.get_installed_apps()
@@ -26,7 +26,7 @@ if ERPNext_INSTALLED:
 
 
 @skipUnless(ERPNext_INSTALLED, "ERPNext Payment Request integration is optional")
-class TestPaymentRequestOverride(FrappeTestCase):
+class TestPaymentRequestOverride(IntegrationTestCase):
 	def test_extension_is_registered_and_used_by_frappe(self):
 		extensions = frappe.get_hooks("extend_doctype_class") or {}
 		self.assertEqual(

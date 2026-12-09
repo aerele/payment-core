@@ -7,7 +7,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.templates.pages import payment_cancel, payment_failed
 from payment_core.utils import safe_redirect_to
@@ -26,7 +26,7 @@ UNSAFE = (
 )
 
 
-class TestResultPageRedirects(FrappeTestCase):
+class TestResultPageRedirects(IntegrationTestCase):
 	def test_only_same_site_paths_are_kept(self):
 		for value in ("/", "/orders", "/orders?id=1&tab=paid"):
 			self.assertEqual(safe_redirect_to(value), value)

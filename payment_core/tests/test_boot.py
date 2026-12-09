@@ -6,13 +6,13 @@
 from unittest import skipUnless
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.boot import extend_bootinfo
 from payment_core.mode import ledger_installed
 
 
-class TestBootPaymentPolicy(FrappeTestCase):
+class TestBootPaymentPolicy(IntegrationTestCase):
 	def test_guest_boot_gets_no_payment_doctypes(self):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")

@@ -7,7 +7,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.ledger_gate import (
 	_raise_on_non_empty_ledger,
@@ -41,7 +41,7 @@ def _fresh_install_tables():
 	return patch("frappe.db.table_exists", return_value=False)
 
 
-class TestGatewayOnlyMode(FrappeTestCase):
+class TestGatewayOnlyMode(IntegrationTestCase):
 	def test_ledger_site_reports_not_gateway_only(self):
 		# spares-style site: no erpnext, no own-flow declaration
 		with _with_apps("frappe", "payment_core", "spare_parts"):
@@ -80,7 +80,7 @@ class TestGatewayOnlyMode(FrappeTestCase):
 		self.assertEqual(ledger_installed(), frappe.db.table_exists("Payment Transaction"))
 
 
-class TestSuppressLedgerModule(FrappeTestCase):
+class TestSuppressLedgerModule(IntegrationTestCase):
 	def _with_ledger_module(self):
 		modules = frappe.local.app_modules.setdefault("payment_core", [])
 		had_module = "payment_ledger" in modules
@@ -123,7 +123,7 @@ class TestSuppressLedgerModule(FrappeTestCase):
 				suppress_ledger_module()
 
 
-class TestPurgeDataGuard(FrappeTestCase):
+class TestPurgeDataGuard(IntegrationTestCase):
 	def test_missing_tables_mean_empty(self):
 		with _fresh_install_tables():
 			self.assertIsNone(_raise_on_non_empty_ledger())
@@ -147,7 +147,7 @@ class TestPurgeDataGuard(FrappeTestCase):
 				_raise_on_non_empty_ledger()
 
 
-class TestPurgeLedger(FrappeTestCase):
+class TestPurgeLedger(IntegrationTestCase):
 	def test_removes_ledger_artifacts(self):
 		def exists(doctype, name):
 			return doctype in ("DocType", "Report", "Page")
@@ -236,7 +236,7 @@ class TestPurgeLedger(FrappeTestCase):
 
 
 @skipUnless("erpnext" in frappe.get_installed_apps(), "erpnext CI leg only")
-class TestGatewayOnlyCISite(FrappeTestCase):
+class TestGatewayOnlyCISite(IntegrationTestCase):
 	"""The ERPNext CI leg must actually land in gateway-only mode: the
 	ledger table is absent (erpnext installs before payment_core)."""
 

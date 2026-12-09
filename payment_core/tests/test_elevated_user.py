@@ -9,12 +9,12 @@
 # not found" on the page it lands on).
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.utils import elevated_user
 
 
-class TestElevatedUser(FrappeTestCase):
+class TestElevatedUser(IntegrationTestCase):
 	def setUp(self):
 		# restore the real session afterwards: the fake one must not leak
 		self._real_session = frappe.local.session

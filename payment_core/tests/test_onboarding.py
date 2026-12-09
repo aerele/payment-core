@@ -8,7 +8,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode import is_gateway_only, ledger_installed
 from payment_core.onboarding import (
@@ -37,7 +37,7 @@ class _Controller:
 
 
 @skipUnless(frappe.db.exists("Onboarding Step", GATEWAY_STEP), "onboarding fixtures not installed")
-class TestOnboardingSync(FrappeTestCase):
+class TestOnboardingSync(IntegrationTestCase):
 	def setUp(self):
 		for step in STEPS:
 			frappe.db.set_value("Onboarding Step", step, "is_complete", 0)
@@ -95,7 +95,7 @@ class TestOnboardingSync(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "capture receipt case needs the shared ledger")
-class TestCaptureReceiptTicksTestPayment(FrappeTestCase):
+class TestCaptureReceiptTicksTestPayment(IntegrationTestCase):
 	def test_submitted_capture_receipt_sets_step_done(self):
 		if not frappe.db.exists("Onboarding Step", TEST_PAYMENT_STEP):
 			self.skipTest("onboarding fixtures not installed")
@@ -116,12 +116,12 @@ class TestCaptureReceiptTicksTestPayment(FrappeTestCase):
 
 
 @skipUnless(is_gateway_only(), "manual-entry case needs ERPNext (gateway-only site)")
-class TestManualEntryDoesNotTickTestPayment(FrappeTestCase):
+class TestManualEntryDoesNotTickTestPayment(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("Onboarding Step", TEST_PAYMENT_STEP):
 			self.skipTest("onboarding fixtures not installed")
 		frappe.db.set_value("Onboarding Step", TEST_PAYMENT_STEP, "is_complete", 0)
-		# FrappeTestCase rolls this back: neutralize any pre-existing gateway
+		# IntegrationTestCase rolls this back: neutralize any pre-existing gateway
 		# requests so the REAL query sees only this test's rows (dev benches
 		# carry real settlements that would otherwise tick the step)
 		PaymentRequest = frappe.qb.DocType("Payment Request")

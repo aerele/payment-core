@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.database.schema import add_column
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core import gateway_accounts, overrides
 from payment_core.gateway_accounts import (
@@ -33,7 +33,7 @@ if CHILD_LAYOUT:
 	from erpnext.tests.utils import BootStrapTestData
 
 
-class TestLayoutDecision(FrappeTestCase):
+class TestLayoutDecision(IntegrationTestCase):
 	def _decide(self, apps, erpnext_ships_doctype):
 		with (
 			patch.object(gateway_accounts.frappe, "get_installed_apps", return_value=apps),
@@ -50,7 +50,7 @@ class TestLayoutDecision(FrappeTestCase):
 		self.assertFalse(self._decide(["frappe", "erpnext", "payments", "payment_core"], False))
 
 
-class TestOverrideLoading(FrappeTestCase):
+class TestOverrideLoading(IntegrationTestCase):
 	def setUp(self):
 		patcher = patch.object(overrides, "_load_failed", False)
 		patcher.start()
@@ -84,7 +84,7 @@ class TestOverrideLoading(FrappeTestCase):
 
 
 @skipUnless(CHILD_LAYOUT, "ERPNext ships its own Payment Gateway Account")
-class TestChildGatewayAccounts(FrappeTestCase):
+class TestChildGatewayAccounts(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.permissions import has_permission
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, nowdate
 
 from payment_core.analytics import (
@@ -45,7 +45,7 @@ def _make_note(title=None):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestAnalyticsScoping(FrappeTestCase):
+class TestAnalyticsScoping(IntegrationTestCase):
 	def _capture(self, reference_doctype, reference_docname, amount, customer_email=None):
 		transaction = create_payment_transaction(
 			reference_doctype=reference_doctype,
@@ -148,7 +148,7 @@ class TestAnalyticsScoping(FrappeTestCase):
 		self.assertIsNone(data_all["reference_doctype"])
 
 
-class TestAnalyticsWithoutLedger(FrappeTestCase):
+class TestAnalyticsWithoutLedger(IntegrationTestCase):
 	def test_analytics_degrades_without_ledger(self):
 		frappe.set_user("Administrator")
 		hooks_map = {"payment_analytics_adapter": ["payment_core.tests.test_analytics._fake_adapter"]}
@@ -163,7 +163,7 @@ class TestAnalyticsWithoutLedger(FrappeTestCase):
 		self.assertTrue(data["mode_note"] or data["data_source"])
 
 
-class TestAnalyticsHomeBlockConfiguration(FrappeTestCase):
+class TestAnalyticsHomeBlockConfiguration(IntegrationTestCase):
 	def test_analytics_block_allows_payment_roles(self):
 		"""The workspace block is the analytics surface now (the separate page
 		is removed); its roles must match analytics.enforce_access, so users
@@ -233,7 +233,7 @@ def _fake_adapter(since, range_key, reference_doctype=None, **kwargs):
 	}
 
 
-class TestAnalyticsAdapters(FrappeTestCase):
+class TestAnalyticsAdapters(IntegrationTestCase):
 	def test_custom_app_adapter_via_hook(self):
 		# a gateway-only site whose app registers payment_analytics_adapter
 
@@ -276,7 +276,7 @@ class TestAnalyticsAdapters(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCurrencyScoping(FrappeTestCase):
+class TestCurrencyScoping(IntegrationTestCase):
 	def _capture_currency(self, reference_docname, amount, currency):
 		transaction = create_payment_transaction(
 			reference_doctype="Note",
@@ -346,7 +346,7 @@ class TestCurrencyScoping(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestGatewaySettingsPermissions(FrappeTestCase):
+class TestGatewaySettingsPermissions(IntegrationTestCase):
 	"""Gateway Settings (page + provider forms) is a System Manager surface:
 	provider settings doctypes are System Manager-only in every gateway app,
 	so exposing the page to Payment Manager would show links that 403."""
@@ -392,7 +392,7 @@ class TestGatewaySettingsPermissions(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCancelledCaptureExcluded(FrappeTestCase):
+class TestCancelledCaptureExcluded(IntegrationTestCase):
 	"""Cancelled (docstatus 2) and draft captures must not contribute to any
 	analytics total - only submitted receipts move money."""
 
@@ -440,7 +440,7 @@ class TestCancelledCaptureExcluded(FrappeTestCase):
 
 
 @skipUnless(ERPNEXT_INSTALLED, "erpnext not installed")
-class TestPaymentEntryDoubleReference(FrappeTestCase):
+class TestPaymentEntryDoubleReference(IntegrationTestCase):
 	def test_one_pe_with_two_pr_references_counts_once(self):
 		currency = "XTS"  # ISO 4217 code reserved for test transactions.
 		allocated_amounts = (60, 40)
