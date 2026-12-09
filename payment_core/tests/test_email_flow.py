@@ -10,7 +10,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode import ledger_installed
 from payment_core.utils import email_flow_enabled, send_payment_email
@@ -42,7 +42,7 @@ def _make_transaction(amount=500, customer_email="buyer@example.com", checkout_u
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestEmailFlow(FrappeTestCase):
+class TestEmailFlow(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(_set_email_flow, 0)
 		_set_email_flow(0)
@@ -142,7 +142,7 @@ class TestEmailFlow(FrappeTestCase):
 		send.assert_not_called()
 
 
-class TestInstallSummary(FrappeTestCase):
+class TestInstallSummary(IntegrationTestCase):
 	def test_summary_prints_for_both_modes(self):
 		from payment_core.install import print_install_summary
 

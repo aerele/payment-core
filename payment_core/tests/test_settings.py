@@ -9,7 +9,7 @@
 from unittest import skipUnless
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode import ledger_installed
 from payment_core.utils import auto_receipt_enabled, create_payment_transaction
@@ -20,7 +20,7 @@ def _set_auto_receipt(value: int) -> None:
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestAutoReceiptSetting(FrappeTestCase):
+class TestAutoReceiptSetting(IntegrationTestCase):
 	def setUp(self):
 		self.addCleanup(_set_auto_receipt, 0)
 		_set_auto_receipt(0)

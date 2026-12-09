@@ -9,7 +9,7 @@ from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode import ledger_installed
 from payment_core.utils import (
@@ -46,7 +46,7 @@ def _capture(name, amount):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestPurgeDataLossGuard(FrappeTestCase):
+class TestPurgeDataLossGuard(IntegrationTestCase):
 	def test_purge_raises_when_ledger_has_rows(self):
 		from payment_core.ledger_gate import purge_ledger
 
@@ -72,7 +72,7 @@ class TestPurgeDataLossGuard(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCaptureSerialization(FrappeTestCase):
+class TestCaptureSerialization(IntegrationTestCase):
 	def test_second_capture_returns_existing_receipt(self):
 		doc = _make_transaction(status="Requested")
 		first = _capture(doc.name, 100)
@@ -82,7 +82,7 @@ class TestCaptureSerialization(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestRefundPreValidation(FrappeTestCase):
+class TestRefundPreValidation(IntegrationTestCase):
 	def test_over_refund_throws_before_provider_call(self):
 		doc = _make_transaction(status="Paid", amount=100)
 		_capture(doc.name, 100)
@@ -108,7 +108,7 @@ class TestRefundPreValidation(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestFailureAlertOnRealPath(FrappeTestCase):
+class TestFailureAlertOnRealPath(IntegrationTestCase):
 	def test_db_set_value_path_fires_alert(self):
 		doc = _make_transaction(status="Initiated")
 		with (
@@ -134,7 +134,7 @@ class FakeGatewayController:
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestSubmitPersistsRequestedAndUrl(FrappeTestCase):
+class TestSubmitPersistsRequestedAndUrl(IntegrationTestCase):
 	def test_submit_writes_status_and_url_to_db(self):
 		doc = _make_transaction()
 		frappe.db.set_single_value("Payment Core Settings", "enable_email_flow", 0)
@@ -168,7 +168,7 @@ class TestSubmitPersistsRequestedAndUrl(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestGuestInitiateTransaction(FrappeTestCase):
+class TestGuestInitiateTransaction(IntegrationTestCase):
 	def test_guest_session_can_initiate_checkout(self):
 		"""Guest checkout (ensure_reference_transaction + initiate_transaction) must
 		submit without desk permissions — regression for the buyer-facing
@@ -189,7 +189,7 @@ class TestGuestInitiateTransaction(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCaptureIdempotencyIgnoresCancelledReceipt(FrappeTestCase):
+class TestCaptureIdempotencyIgnoresCancelledReceipt(IntegrationTestCase):
 	def test_cancelled_capture_receipt_books_a_fresh_one(self):
 		"""A desk-cancelled capture must not satisfy capture idempotency.
 

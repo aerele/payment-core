@@ -6,7 +6,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core import payment_status
 from payment_core.mode import ledger_installed
@@ -35,7 +35,7 @@ def _provider(state, **values):
 	return lambda reference_doctype, reference_docname, transaction: {"state": state, **values}
 
 
-class TestSignedLink(FrappeTestCase):
+class TestSignedLink(IntegrationTestCase):
 	def test_link_round_trip(self):
 		url = get_payment_status_url("Note", "NOTE-1", transaction="PAY-1", redirect_to="/orders")
 		self.assertTrue(urlsplit(url).path.endswith("/payment-status"))
@@ -61,7 +61,7 @@ class TestSignedLink(FrappeTestCase):
 		self.assertNotIn("redirect_to", verify_params(query))
 
 
-class TestStatusSources(FrappeTestCase):
+class TestStatusSources(IntegrationTestCase):
 	def test_a_provider_hook_answers_first(self):
 		with patch.object(payment_status.frappe, "get_hooks", return_value=["provider.status"]):
 			with patch.object(payment_status.frappe, "get_attr", return_value=_provider(SUCCESS, amount=10)):
@@ -147,7 +147,7 @@ class TestStatusSources(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestTransactionStatus(FrappeTestCase):
+class TestTransactionStatus(IntegrationTestCase):
 	def _transaction(self, status, **values):
 		reference = frappe.get_doc({"doctype": "Note", "title": frappe.generate_hash(length=8)}).insert().name
 		transaction = create_payment_transaction(
@@ -195,7 +195,7 @@ class TestTransactionStatus(FrappeTestCase):
 		self.assertIsNone(payment_status._transaction_status("Note", other, transaction))
 
 
-class TestStatusEndpoint(FrappeTestCase):
+class TestStatusEndpoint(IntegrationTestCase):
 	def test_bad_links_and_unknown_references_look_the_same(self):
 		with patch(f"{MODULE}.resolve_status", return_value=None):
 			unknown = get_status(_query(get_payment_status_url("Note", "NOTE-404")))

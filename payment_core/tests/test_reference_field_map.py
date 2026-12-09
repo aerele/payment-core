@@ -4,12 +4,12 @@
 # Payment Field Mapping + reference-field resolution coverage. A fresh Note is
 # the reference doctype so tests stay inside payment_core. Mappings are
 # one-per-doctype, so each test cleans up after itself (tests in a class share
-# one transaction in FrappeTestCase).
+# one transaction in IntegrationTestCase).
 
 from unittest import skipUnless
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.field_mapping import get_mapping_builder_data, save_mapping_builder_data
 from payment_core.mode import ledger_installed
@@ -33,7 +33,7 @@ def _make_note(title=None):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class MappingTestCase(FrappeTestCase):
+class MappingTestCase(IntegrationTestCase):
 	def make_mapping(self, reference_doctype="Note", **purposes):
 		"""Create a mapping; the amount purpose is always mapped (to ``title``)."""
 		rows = [{"purpose": "amount", "reference_field": "title"}]
@@ -314,7 +314,7 @@ class TestCreateTransactionForReference(MappingTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestPartialPayments(FrappeTestCase):
+class TestPartialPayments(IntegrationTestCase):
 	def test_partial_capture_marks_partially_paid_with_outstanding(self):
 		from payment_core.utils import record_payment_receipt
 
@@ -347,7 +347,7 @@ class TestPartialPayments(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCustomFieldGuard(FrappeTestCase):
+class TestCustomFieldGuard(IntegrationTestCase):
 	def _make_custom_field(self):
 		# NOTE: cleanup is mandatory — each insert ALTERs a column onto frappe's
 		# core Note table, and leftovers accumulate across runs until MariaDB's

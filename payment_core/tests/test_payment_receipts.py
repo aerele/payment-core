@@ -8,7 +8,7 @@ from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
 from payment_core.mode import ledger_installed
@@ -47,7 +47,7 @@ def _make_transaction(reference_docname, amount=100, auto_receipt=False):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestPaymentReceipts(FrappeTestCase):
+class TestPaymentReceipts(IntegrationTestCase):
 	def test_capture_receipt_is_idempotent_per_transaction(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference)
@@ -111,7 +111,7 @@ class TestPaymentReceipts(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestTransactionDeskActions(FrappeTestCase):
+class TestTransactionDeskActions(IntegrationTestCase):
 	def test_complete_marks_completed_and_settles_reference(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference)
@@ -147,7 +147,7 @@ class TestTransactionDeskActions(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestAutoReceipt(FrappeTestCase):
+class TestAutoReceipt(IntegrationTestCase):
 	def test_receipt_written_automatically_on_completion(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference, amount=100, auto_receipt=True)
@@ -221,7 +221,7 @@ class TestAutoReceipt(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestTransactionCustomerAndMethod(FrappeTestCase):
+class TestTransactionCustomerAndMethod(IntegrationTestCase):
 	def test_create_records_explicit_payment_method(self):
 		reference = _make_reference()
 		transaction = create_payment_transaction(
@@ -273,7 +273,7 @@ class TestTransactionCustomerAndMethod(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestSuccessPageReconcile(FrappeTestCase):
+class TestSuccessPageReconcile(IntegrationTestCase):
 	def test_open_transaction_reconciled_via_gateway_controller(self):
 		create_payment_gateway("Test")
 		reference = _make_reference()
@@ -308,7 +308,7 @@ class TestSuccessPageReconcile(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestReconcilePaymentStatusEndpoint(FrappeTestCase):
+class TestReconcilePaymentStatusEndpoint(IntegrationTestCase):
 	def test_settles_and_returns_latest_status(self):
 		create_payment_gateway("Test")
 		reference = _make_reference()

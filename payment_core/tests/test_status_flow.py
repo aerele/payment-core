@@ -8,7 +8,7 @@ from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
 from payment_core.mode import ledger_installed
@@ -67,7 +67,7 @@ def _capture(transaction, amount):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestStatusFlow(FrappeTestCase):
+class TestStatusFlow(IntegrationTestCase):
 	def test_settled_transaction_cannot_regress(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference)
@@ -368,7 +368,7 @@ class TestStatusFlow(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCancelPersistence(FrappeTestCase):
+class TestCancelPersistence(IntegrationTestCase):
 	def test_submitted_cancel_persists_status(self):
 		create_payment_gateway("Test")
 		reference = _make_reference()
@@ -435,7 +435,7 @@ class TestCancelPersistence(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCaptureValidation(FrappeTestCase):
+class TestCaptureValidation(IntegrationTestCase):
 	def test_capture_beyond_outstanding_is_rejected(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference, amount=100)
@@ -484,7 +484,7 @@ class TestCaptureValidation(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestReconcileStatusOracle(FrappeTestCase):
+class TestReconcileStatusOracle(IntegrationTestCase):
 	def test_unknown_reference_returns_empty_without_leaking_existence(self):
 		# previously threw PermissionError for a missing document, letting
 		# guests probe whether any doctype/name pair exists
@@ -493,7 +493,7 @@ class TestReconcileStatusOracle(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestRefundIdempotency(FrappeTestCase):
+class TestRefundIdempotency(IntegrationTestCase):
 	def test_retried_refund_reuses_the_same_key(self):
 		"""A retried request must reuse the idempotency key (position-based),
 		so the provider cannot treat the retry as a second refund."""
@@ -531,7 +531,7 @@ class TestRefundIdempotency(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestCaptureFloatNoise(FrappeTestCase):
+class TestCaptureFloatNoise(IntegrationTestCase):
 	def test_exact_fill_captures_survive_float_noise(self):
 		"""0.1 x 3 on 0.30 and 0.1 x 10 on 1.00 must fill exactly: without
 		precision-aware compares the last capture trips over 0.0999... and
@@ -558,7 +558,7 @@ class TestCaptureFloatNoise(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestPaidGuardAcrossGateways(FrappeTestCase):
+class TestPaidGuardAcrossGateways(IntegrationTestCase):
 	def test_already_paid_guard_spans_gateways(self):
 		reference = _make_reference()
 		transaction = _make_transaction(reference)  # gateway Stripe:Test
@@ -588,7 +588,7 @@ class TestPaidGuardAcrossGateways(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestAuthorizeOncePerTransaction(FrappeTestCase):
+class TestAuthorizeOncePerTransaction(IntegrationTestCase):
 	def test_reference_authorized_exactly_once(self):
 		"""A status that returns to Paid (cancelled Refund receipt) must not
 		settle the reference a second time - an order could be fulfilled twice."""
@@ -606,7 +606,7 @@ class TestAuthorizeOncePerTransaction(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestConcurrentIdempotencyKey(FrappeTestCase):
+class TestConcurrentIdempotencyKey(IntegrationTestCase):
 	def test_insert_race_returns_the_existing_row(self):
 		"""Two requests with the same idempotency_key at the same time: the
 		loser must get the winner's transaction, not a UniqueValidationError."""

@@ -7,7 +7,7 @@
 from unittest import skipUnless
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.ledger_gate import _purge_workspace_ledger_links
 from payment_core.mode import is_gateway_only
@@ -16,7 +16,7 @@ WORKSPACE = "Payment Core"
 
 
 @skipUnless(is_gateway_only(), "workspace purge runs on gateway-only sites")
-class TestWorkspaceLedgerPurge(FrappeTestCase):
+class TestWorkspaceLedgerPurge(IntegrationTestCase):
 	def setUp(self):
 		self.workspace_exists = frappe.db.exists("Workspace", WORKSPACE)
 		if not self.workspace_exists:

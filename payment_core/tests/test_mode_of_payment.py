@@ -10,7 +10,7 @@
 from unittest import skipUnless
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode_of_payment import (
 	get_mode_of_payment_for_gateway,
@@ -22,7 +22,7 @@ ERPNext_INSTALLED = frappe.db.exists("DocType", "Payment Request")
 
 
 @skipUnless(ERPNext_INSTALLED, "Mode of Payment is an ERPNext feature")
-class TestGatewayModeOfPayment(FrappeTestCase):
+class TestGatewayModeOfPayment(IntegrationTestCase):
 	def _ensure_company(self, name, abbr):
 		# a fresh CI site lacks the setup-wizard's Warehouse Types; Company
 		# on_update creates a Transit warehouse and would fail without this.

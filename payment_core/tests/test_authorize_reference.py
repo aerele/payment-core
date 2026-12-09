@@ -11,14 +11,14 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.utils import authorize_reference
 
 MODULE = "payment_core.utils"
 
 
-class TestAuthorizeReferenceDispatch(FrappeTestCase):
+class TestAuthorizeReferenceDispatch(IntegrationTestCase):
 	def test_duck_typed_on_payment_authorized_wins(self):
 		ref = MagicMock()
 		ref.doctype = "LMS Course Purchase"

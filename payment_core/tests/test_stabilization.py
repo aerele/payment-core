@@ -8,7 +8,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.mode import ledger_installed
 from payment_core.utils import (
@@ -40,7 +40,7 @@ def _make_transaction(amount=100):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestPermissionGuards(FrappeTestCase):
+class TestPermissionGuards(IntegrationTestCase):
 	def test_desk_actions_require_write_permission(self):
 		transaction = _make_transaction()
 		tester = frappe.get_doc(
@@ -62,7 +62,7 @@ class TestPermissionGuards(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestLedgerLifecycle(FrappeTestCase):
+class TestLedgerLifecycle(IntegrationTestCase):
 	def test_capture_delete_blocked_when_refunds_rely_on_it(self):
 		transaction = _make_transaction()
 		capture = record_payment_receipt(transaction=transaction, amount=100)
@@ -104,7 +104,7 @@ class TestLedgerLifecycle(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestRefundedTransition(FrappeTestCase):
+class TestRefundedTransition(IntegrationTestCase):
 	def test_full_refund_marks_transaction_refunded(self):
 		transaction = _make_transaction()
 		record_payment_receipt(transaction=transaction, amount=100)
@@ -125,7 +125,7 @@ class TestRefundedTransition(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestRefundEndpoint(FrappeTestCase):
+class TestRefundEndpoint(IntegrationTestCase):
 	def _paid_transaction(self):
 		transaction = _make_transaction()
 		record_payment_receipt(transaction=transaction, amount=100)
@@ -161,7 +161,7 @@ class TestRefundEndpoint(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestStaleSweep(FrappeTestCase):
+class TestStaleSweep(IntegrationTestCase):
 	def test_sweep_expires_and_rechecks(self):
 		from unittest.mock import MagicMock, patch
 
@@ -186,7 +186,7 @@ class TestStaleSweep(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestWebhookLog(FrappeTestCase):
+class TestWebhookLog(IntegrationTestCase):
 	def _deliver(self, event_id, payload=None, source="Stripe:Test"):
 		from payment_core.webhooks import DUPLICATE, get_or_create_log
 
@@ -244,7 +244,7 @@ except ImportError:
 
 
 @skipUnless(STRIPE_INSTALLED, "stripe_payment not installed on this bench")
-class TestStripeGuardedPaths(FrappeTestCase):
+class TestStripeGuardedPaths(IntegrationTestCase):
 	def test_ensure_payment_transaction_skips_without_table(self):
 		data = frappe._dict({"reference_doctype": "Note", "reference_docname": "N1"})
 		with patch("frappe.db.table_exists", return_value=False):
@@ -253,7 +253,7 @@ class TestStripeGuardedPaths(FrappeTestCase):
 
 
 @skipUnless(ledger_installed(), "shared ledger not installed (gateway-only site)")
-class TestLedgerGuards(FrappeTestCase):
+class TestLedgerGuards(IntegrationTestCase):
 	def test_reconcile_status_returns_empty_without_ledger(self):
 		from payment_core.utils import reconcile_payment_status
 

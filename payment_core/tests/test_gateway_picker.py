@@ -10,7 +10,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from payment_core.workspace import get_gateway_settings_options
 
@@ -21,7 +21,7 @@ def _type_map(names, singles=()):
 	return {name: name in singles for name in names}
 
 
-class TestGatewaySettingsOptions(FrappeTestCase):
+class TestGatewaySettingsOptions(IntegrationTestCase):
 	def test_requires_gateway_read_permission(self):
 		with patch.object(frappe, "has_permission", side_effect=frappe.PermissionError):
 			self.assertRaises(frappe.PermissionError, get_gateway_settings_options)

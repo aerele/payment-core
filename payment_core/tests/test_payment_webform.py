@@ -4,13 +4,13 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.website.doctype.web_form.web_form import WebForm
 
 from payment_core.overrides.payment_webform import PaymentWebForm, accept
 
 
-class TestPaymentWebForm(FrappeTestCase):
+class TestPaymentWebForm(IntegrationTestCase):
 	def make_event_web_form(self):
 		web_form = frappe.get_doc(
 			{
