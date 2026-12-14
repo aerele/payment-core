@@ -43,18 +43,23 @@ def get_amount_precision() -> int:
 
 
 def get_payment_gateway_controller(payment_gateway):
-	"""Return payment gateway controller"""
+	"""The settings document behind a Payment Gateway row.
+
+	A row names its settings record when the settings doctype holds one record
+	per account; otherwise the gateway's settings are a single doctype.
+	"""
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
-	if gateway.gateway_controller is None:
-		try:
-			return frappe.get_doc(f"{payment_gateway} Settings")
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
-	else:
-		try:
-			return frappe.get_doc(gateway.gateway_settings, gateway.gateway_controller)
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
+	settings_doctype = gateway.gateway_settings or f"{payment_gateway} Settings"
+	controller = gateway.gateway_controller
+	try:
+		# a settings doctype with a record per account cannot be loaded without the record's name
+		if not controller and not frappe.get_meta(settings_doctype).issingle:
+			raise frappe.DoesNotExistError
+		return (
+			frappe.get_doc(settings_doctype, controller) if controller else frappe.get_doc(settings_doctype)
+		)
+	except Exception:
+		frappe.throw(_("{0} Settings not found").format(payment_gateway))
 
 
 @frappe.whitelist(allow_guest=True, xss_safe=True)  # nosemgrep: rules.security.guest-whitelisted-method
@@ -65,10 +70,11 @@ def get_checkout_url(**kwargs: str) -> dict | None:
 			# Guest-reachable: only gateway labels with a registered Payment
 			# Gateway row may resolve a settings doctype, never an arbitrary
 			# caller-chosen DocType name.
-			if not frappe.db.exists("Payment Gateway", {"gateway": kwargs.get("payment_gateway")}):
+			gateway = frappe.db.get_value("Payment Gateway", {"gateway": kwargs.get("payment_gateway")})
+			if not gateway:
 				raise ValueError("payment_gateway is not registered")
-			doc = frappe.get_doc("{} Settings".format(kwargs.get("payment_gateway")))
-			return doc.get_payment_url(**kwargs)
+			# the row names the account when a gateway has one settings record per account
+			return get_payment_gateway_controller(gateway).get_payment_url(**kwargs)
 		else:
 			raise ValueError("payment_gateway is required")
 	except Exception:
