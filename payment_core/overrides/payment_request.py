@@ -19,16 +19,16 @@ from payment_core.mode_of_payment import get_mode_of_payment_for_gateway
 from payment_core.utils import get_payment_gateway_controller, is_v2_gateway
 
 
-def erpnext_gateway_details(module):
-	"""ERPNext's own `get_gateway_details`, or None if ERPNext no longer has it.
+def erpnext_original(module, name):
+	"""ERPNext's own function `name`, or None if ERPNext no longer has it.
 
 	On a re-import the module already holds our wrapper, so unwrap it.
 	"""
-	current = getattr(module, "get_gateway_details", None)
+	current = getattr(module, name, None)
 	return getattr(current, "erpnext_original", current)
 
 
-_erpnext_get_gateway_details = erpnext_gateway_details(erpnext_payment_request)
+_erpnext_get_gateway_details = erpnext_original(erpnext_payment_request, "get_gateway_details")
 
 
 def get_gateway_details(args):  # nosemgrep: rules.overusing-args
@@ -52,11 +52,53 @@ def get_gateway_details(args):  # nosemgrep: rules.overusing-args
 
 get_gateway_details.erpnext_original = _erpnext_get_gateway_details
 
+_erpnext_get_default_gateway_account = erpnext_original(
+	erpnext_payment_request, "get_default_gateway_account"
+)
+
+
+def get_default_gateway_account(company, currency=None, phone_number=None):
+	"""The gateway a new Payment Request uses when the caller names none.
+
+	ERPNext develop returns nothing here without the `payments` app; on such sites the
+	same choice is made from payment_core's accounts.
+	"""
+	if "payment_core" not in frappe.get_installed_apps() or not uses_child_accounts():
+		return (
+			_erpnext_get_default_gateway_account(company, currency, phone_number)
+			if _erpnext_get_default_gateway_account
+			else None
+		)
+	# a settings read: portal users cannot read Payment Gateway, and ERPNext reads it the same way
+	accounts = frappe.get_all(
+		"Payment Gateway Account",
+		filters={"parenttype": "Payment Gateway", "company": company},
+		fields=["parent", "payment_account", "payment_channel", "message", "currency", "is_default"],
+		order_by="is_default desc, creation asc",
+	)
+	# a phone gateway can only ask a number
+	if accounts and accounts[0].is_default and (accounts[0].payment_channel != "Phone" or phone_number):
+		return accounts[0]
+	# nobody chose the others as the default, so one is only picked if it collects in the document's currency
+	return next(
+		(
+			account
+			for account in accounts
+			if account.payment_channel != "Phone" and account.currency == currency
+		),
+		None,
+	)
+
+
+get_default_gateway_account.erpnext_original = _erpnext_get_default_gateway_account
+
 erpnext_payment_request._get_payment_gateway_controller = get_payment_gateway_controller
 erpnext_payment_request._is_v2_gateway = is_v2_gateway
 # once ERPNext drops it nothing calls it, so only replace it while it exists
 if _erpnext_get_gateway_details:
 	erpnext_payment_request.get_gateway_details = get_gateway_details
+if _erpnext_get_default_gateway_account:
+	erpnext_payment_request.get_default_gateway_account = get_default_gateway_account
 
 
 class PaymentRequest(erpnext_payment_request.PaymentRequest):

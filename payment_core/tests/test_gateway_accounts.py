@@ -26,7 +26,7 @@ CHILD_LAYOUT = uses_child_accounts()
 ERPNEXT_INSTALLED = "erpnext" in frappe.get_installed_apps()
 
 if ERPNEXT_INSTALLED:
-	from payment_core.overrides.payment_request import erpnext_gateway_details
+	from payment_core.overrides.payment_request import erpnext_original
 
 if CHILD_LAYOUT:
 	import erpnext.accounts.doctype.payment_request.payment_request as erpnext_payment_request
@@ -70,7 +70,7 @@ class TestOverrideLoading(IntegrationTestCase):
 
 	@skipUnless(ERPNEXT_INSTALLED, "the override needs ERPNext")
 	def test_erpnext_without_get_gateway_details(self):
-		self.assertIsNone(erpnext_gateway_details(SimpleNamespace()))
+		self.assertIsNone(erpnext_original(SimpleNamespace(), "get_gateway_details"))
 
 		def original(args):
 			pass
@@ -79,8 +79,10 @@ class TestOverrideLoading(IntegrationTestCase):
 			pass
 
 		wrapper.erpnext_original = original
-		self.assertIs(erpnext_gateway_details(SimpleNamespace(get_gateway_details=original)), original)
-		self.assertIs(erpnext_gateway_details(SimpleNamespace(get_gateway_details=wrapper)), original)
+		module = SimpleNamespace(get_gateway_details=original)
+		self.assertIs(erpnext_original(module, "get_gateway_details"), original)
+		module = SimpleNamespace(get_gateway_details=wrapper)
+		self.assertIs(erpnext_original(module, "get_gateway_details"), original)
 
 
 @skipUnless(CHILD_LAYOUT, "ERPNext ships its own Payment Gateway Account")
