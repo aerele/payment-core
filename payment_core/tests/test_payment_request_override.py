@@ -21,6 +21,7 @@ if ERPNext_INSTALLED:
 
 	import payment_core.utils as payment_core_utils
 	from payment_core.gateway_accounts import get_gateway_account
+	from payment_core.overrides import payment_request as override_module
 	from payment_core.overrides.payment_request import PaymentRequest as OverridePaymentRequest
 	from payment_core.tests.gateway_account_utils import make_gateway_account
 
@@ -45,6 +46,48 @@ class TestPaymentRequestOverride(IntegrationTestCase):
 			payment_core_utils.get_payment_gateway_controller,
 		)
 		self.assertIs(erpnext_payment_request._is_v2_gateway, payment_core_utils.is_v2_gateway)
+
+	def test_a_new_request_takes_the_companys_default_gateway(self):
+		if not hasattr(erpnext_payment_request, "get_default_gateway_account"):
+			self.skipTest("this ERPNext picks the default gateway elsewhere")
+		company, customer, item, currency = self._ensure_erpnext_fixtures()
+		invoice = frappe.new_doc("Sales Invoice")
+		invoice.update({"customer": customer, "company": company, "currency": currency})
+		invoice.append("items", {"item_code": item, "qty": 1, "rate": 100})
+		invoice.insert()
+		invoice.submit()
+
+		request = erpnext_payment_request.make_payment_request(
+			dt="Sales Invoice", dn=invoice.name, mute_email=1, return_doc=1
+		)
+		default = get_gateway_account(company=company)
+		self.assertEqual(
+			(request.payment_gateway, request.payment_account), (default.gateway, default.payment_account)
+		)
+
+	def test_the_default_gateway_rules(self):
+		email = {"payment_channel": "Email", "currency": "INR"}
+		phone = {"payment_channel": "Phone", "currency": "INR"}
+		usd = {"payment_channel": "Email", "currency": "USD"}
+		cases = (
+			# accounts in creation order, is the first one the default, phone number, index picked
+			((phone, email), True, None, 1),
+			((phone, email), True, "9999999999", 0),
+			((phone, usd, email), False, None, 2),
+			((phone, usd), False, None, None),
+		)
+		for rows, first_is_default, phone_number, picked in cases:
+			accounts = [
+				frappe._dict(row, parent=f"Gateway {i}", is_default=int(first_is_default and i == 0))
+				for i, row in enumerate(rows)
+			]
+			with (
+				self.subTest(rows=rows, first_is_default=first_is_default, phone_number=phone_number),
+				patch.object(override_module, "uses_child_accounts", return_value=True),
+				patch.object(override_module.frappe, "get_all", return_value=accounts),
+			):
+				account = override_module.get_default_gateway_account("_Test Company", "INR", phone_number)
+				self.assertIs(account, None if picked is None else accounts[picked])
 
 	def _new_payment_request(self, **fields):
 		doc = frappe.new_doc("Payment Request")
@@ -248,27 +291,7 @@ class TestPaymentRequestOverride(IntegrationTestCase):
 		reference's exchange rate, not the raw party-currency charge."""
 		from frappe.utils import flt
 
-		company, customer, item, company_currency = self._ensure_erpnext_fixtures()
-		party_currency = "USD" if company_currency != "USD" else "EUR"
-		si = frappe.new_doc("Sales Invoice")
-		si.customer = customer
-		si.company = company
-		si.currency = party_currency
-		si.conversion_rate = 83.0
-		si.append("items", {"item_code": item, "qty": 1, "rate": 100})  # 100 party currency
-		si.insert()
-		si.submit()
-
-		pr = erpnext_payment_request.make_payment_request(
-			dt="Sales Invoice", dn=si.name, recipient_id=None, payment_type="Outward", mute=1
-		)
-		if isinstance(pr, dict):
-			pr = frappe.get_doc("Payment Request", pr.get("name"))
-		# settle only books submitted requests; keep submit quiet (email and
-		# legacy URL creation need a web/gateway context this test doesn't have)
-		pr.flags.mute_email = 1
-		with patch.object(pr, "set_payment_request_url"):
-			pr.submit()
+		pr = self._make_multi_currency_pr()
 
 		controller = MagicMock()
 		controller.get_charged_amount = MagicMock(return_value=50.0)  # partial charge
@@ -326,8 +349,12 @@ class TestPaymentRequestOverride(IntegrationTestCase):
 		si.currency = party_currency
 		si.conversion_rate = 83.0
 		si.append("items", {"item_code": item, "qty": 1, "rate": 100})  # 100 party currency
-		si.insert()
-		si.submit()
+		# the fixture customer's receivable account is in the company currency
+		with self.change_settings(
+			"Accounts Settings", {"allow_multi_currency_invoices_against_single_party_account": 1}
+		):
+			si.insert()
+			si.submit()
 
 		pr = erpnext_payment_request.make_payment_request(
 			dt="Sales Invoice", dn=si.name, recipient_id=None, payment_type="Outward", mute=1
