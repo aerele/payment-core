@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import frappe
+from frappe.rate_limiter import rate_limit
 from frappe.utils import flt
 from frappe.website.doctype.web_form.web_form import WebForm
 from frappe.website.doctype.web_form.web_form import accept as frappe_web_form_accept
@@ -59,6 +60,8 @@ class PaymentWebForm(WebForm):
 @frappe.whitelist(  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 	methods=["POST", "PUT"], allow_guest=True
 )
+# Before Frappe 16.53.0, this limit and the one on Frappe's own accept share a counter, so only 5 submits a minute pass
+@rate_limit(key="web_form", limit=10, seconds=60)
 def accept(
 	web_form: str,
 	data: str | dict,

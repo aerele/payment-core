@@ -62,7 +62,11 @@ def get_payment_gateway_controller(payment_gateway):
 		frappe.throw(_("{0} Settings not found").format(payment_gateway))
 
 
-@frappe.whitelist(allow_guest=True, xss_safe=True)  # nosemgrep: rules.security.guest-whitelisted-method
+@frappe.whitelist(  # nosemgrep: rules.security.guest-whitelisted-method
+	methods=["GET", "POST"],
+	allow_guest=True,
+	xss_safe=True,
+)
 @rate_limit(limit=20, seconds=60)
 def get_checkout_url(**kwargs: str) -> dict | None:
 	try:

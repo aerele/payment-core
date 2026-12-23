@@ -48,7 +48,7 @@ sed -i 's/redis_socketio:/# redis_socketio:/g' Procfile
 # The ledger CI job runs on plain Frappe: ERPNext is skipped so the site
 # stays in full-ledger mode and the ledger test classes actually run.
 if [ "${SKIP_ERPNEXT:-0}" != "1" ]; then
-    bench get-app "https://github.com/${frappeuser}/erpnext" --branch "$erpnextbranch" --resolve-deps
+    bench get-app "https://github.com/${frappeuser}/erpnext" --branch "$erpnextbranch" --resolve-deps --skip-assets
 fi
 bench get-app payment_core "${GITHUB_WORKSPACE}"
 bench setup requirements --dev
