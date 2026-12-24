@@ -64,6 +64,7 @@
 		{% if r.total %}<tr class="pc-total"><td colspan="2">{{ _("Total") }}</td><td class="pc-num">{{ r.total }}</td></tr>{% endif %}
 		{% endif %}
 		<tr class="pc-paid"><td colspan="2">{{ _("Amount paid") }}</td><td class="pc-num">{{ r.amount }}</td></tr>
+		{% if r.balance_due %}<tr><td colspan="2">{{ _("Balance due as on {0}").format(r.balance_as_on) }}</td><td class="pc-num">{{ r.balance_due }}</td></tr>{% endif %}
 	</table>
 
 	<table class="pc-meta">

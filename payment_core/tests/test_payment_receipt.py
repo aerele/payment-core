@@ -96,6 +96,7 @@ class TestReceiptHook(IntegrationTestCase):
 		):
 			payment_receipt._add_hook_details(frappe._dict(), context)
 		log_error.assert_called_once()
+		self.assertIs(log_error.call_args.kwargs.get("defer_insert"), True)
 		self.assertEqual(len(context.details), 2)
 
 
@@ -154,7 +155,7 @@ class TestReceiptPrintFormat(IntegrationTestCase):
 
 @skipUnless(ERPNEXT_INSTALLED, "the receipt prints an ERPNext Payment Entry")
 class TestReceiptContent(IntegrationTestCase):
-	def _paid_request(self):
+	def _paid_request(self, amount=None):
 		company, customer, item, currency = (
 			override_tests.TestPaymentRequestOverride._ensure_erpnext_fixtures()
 		)
@@ -170,6 +171,9 @@ class TestReceiptContent(IntegrationTestCase):
 			"Payment Request", request.get("name") if isinstance(request, dict) else request.name
 		)
 		request.flags.mute_email = 1
+		if amount:
+			request.grand_total = amount
+			request.save()
 		with patch.object(request, "set_payment_request_url"):
 			request.submit()
 		entry = request.create_payment_entry(submit=False)
@@ -208,3 +212,63 @@ class TestReceiptContent(IntegrationTestCase):
 		_invoice, request, entry = self._paid_request()
 		entry.cancel()
 		self.assertIsNone(payment_receipt.get_receipt_entry(request.name))
+
+	def test_a_part_payment_shows_what_the_invoice_still_owes(self):
+		_invoice, _request, entry = self._paid_request(amount=50)
+		receipt = payment_receipt.get_receipt_context(entry)
+		self.assertIn("50", receipt.amount)
+		self.assertIn("100", receipt.balance_due)
+		self.assertIn("Balance due as on", payment_receipt.render_receipt(entry.name))
+
+	def test_a_foreign_currency_invoice_owes_in_its_account_currency(self):
+		company, customer, item, currency = (
+			override_tests.TestPaymentRequestOverride._ensure_erpnext_fixtures()
+		)
+		invoice = frappe.new_doc("Sales Invoice")
+		invoice.update(
+			{
+				"customer": customer,
+				"company": company,
+				"currency": "USD" if currency != "USD" else "EUR",
+				"conversion_rate": 83,
+			}
+		)
+		invoice.append("items", {"item_code": item, "qty": 1, "rate": 100})
+		# the fixture customer's receivable account is in the company currency
+		with self.change_settings(
+			"Accounts Settings", {"allow_multi_currency_invoices_against_single_party_account": 1}
+		):
+			invoice.insert()
+			invoice.submit()
+
+		self.assertEqual(invoice.party_account_currency, currency)
+		fees = payment_receipt._fee_lines("Sales Invoice", invoice.name)
+		self.assertEqual(fees["total"], frappe.utils.fmt_money(100, currency=invoice.currency))
+		self.assertEqual(fees["balance_due"], frappe.utils.fmt_money(8300, currency=currency))
+
+	def test_the_download_uses_the_sites_print_format(self):
+		_invoice, _request, entry = self._paid_request()
+		fmt = payment_receipt.RECEIPT_FORMAT
+		original = frappe.db.get_value("Print Format", fmt, ["html", "disabled"], as_dict=True)
+		self.addCleanup(frappe.db.set_value, "Print Format", fmt, original)
+		frappe.db.set_value("Print Format", fmt, "html", "<p>College receipt {{ doc.name }}</p>")
+		self.assertEqual(payment_receipt.render_receipt(entry.name), f"<p>College receipt {entry.name}</p>")
+
+		frappe.db.set_value("Print Format", fmt, "disabled", 1)
+		html = payment_receipt.render_receipt(entry.name)
+		self.assertNotIn("College receipt", html)
+		self.assertIn("pay_receipt1", html)
+
+	def test_a_site_format_that_fails_still_gives_the_payer_a_receipt(self):
+		_invoice, _request, entry = self._paid_request()
+		fmt = payment_receipt.RECEIPT_FORMAT
+		original = frappe.db.get_value("Print Format", fmt, "html")
+		self.addCleanup(frappe.db.set_value, "Print Format", fmt, "html", original)
+		# the desk passes print_settings; the payer's download does not
+		frappe.db.set_value("Print Format", fmt, "html", "<p>{{ print_settings.font }}</p>")
+
+		with patch.object(payment_receipt.frappe, "log_error") as log_error:
+			html = payment_receipt.render_receipt(entry.name)
+		self.assertIn("pay_receipt1", html)
+		log_error.assert_called_once()
+		self.assertIs(log_error.call_args.kwargs.get("defer_insert"), True)

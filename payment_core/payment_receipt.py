@@ -11,7 +11,7 @@ import copy
 
 import frappe
 from frappe.contacts.doctype.address.address import get_address_display
-from frappe.utils import flt, fmt_money, formatdate, get_url, money_in_words
+from frappe.utils import flt, fmt_money, formatdate, get_url, money_in_words, nowdate
 
 RECEIPT_FORMAT = "Payment Receipt"
 TEMPLATE = "payment_core/templates/print/payment_receipt.html"
@@ -63,10 +63,39 @@ def get_receipt_entry(payment_request):
 
 
 def render_receipt(payment_entry):
+	"""The receipt as staff print it: the site's own copy of the print format, else the app's template."""
+	context = {"doc": frappe.get_cached_doc("Payment Entry", payment_entry)}
+	if html := _site_receipt_html():
+		try:
+			# written by a System Manager on this site; the desk renders the same HTML when staff print it
+			return frappe.render_template(html, context)  # nosemgrep: rules.security.frappe-ssti
+		except Exception:
+			# the desk gives a format more names than this does, so one that prints for staff can
+			# still fail here: the payer gets the app's receipt instead of an error page
+			# deferred: the download is a GET request, which Frappe rolls back
+			frappe.log_error(
+				title=f"Payment Core: {RECEIPT_FORMAT} print format failed for {payment_entry}",
+				defer_insert=True,
+			)
 	# TEMPLATE is this app's own file, never user input
-	return frappe.render_template(  # nosemgrep: rules.security.frappe-ssti
-		TEMPLATE, {"doc": frappe.get_cached_doc("Payment Entry", payment_entry)}
+	return frappe.render_template(TEMPLATE, context)  # nosemgrep: rules.security.frappe-ssti
+
+
+def _site_receipt_html():
+	print_format = frappe.db.get_value(
+		"Print Format",
+		RECEIPT_FORMAT,
+		["doc_type", "disabled", "custom_format", "print_format_type", "html"],
+		as_dict=True,
 	)
+	if (
+		print_format
+		and print_format.doc_type == "Payment Entry"
+		and not print_format.disabled
+		and print_format.custom_format
+		and print_format.print_format_type == "Jinja"
+	):
+		return print_format.html
 
 
 def get_receipt_context(doc):
@@ -93,6 +122,8 @@ def get_receipt_context(doc):
 		lines=[],
 		taxes=None,
 		total=None,
+		balance_due=None,
+		balance_as_on=None,
 		details=[],
 	)
 	if reference and reference.reference_doctype in ITEMIZED_REFERENCES:
@@ -109,8 +140,11 @@ def _add_hook_details(doc, context):
 			extra = frappe.get_attr(method)(doc, copy.deepcopy(context)) or {}
 		except Exception:
 			frappe.clear_last_message()
+			# deferred: the payer's download is a GET request, which Frappe rolls back
 			frappe.log_error(
-				title="Payment receipt hook failed", message=f"{method}\n{frappe.get_traceback()}"
+				title="Payment receipt hook failed",
+				message=f"{method}\n{frappe.get_traceback()}",
+				defer_insert=True,
 			)
 			continue
 		for row in extra.get("details") or []:
@@ -121,10 +155,11 @@ def _add_hook_details(doc, context):
 
 
 def _fee_lines(doctype, name):
-	"""The fees on the reference, in the reference's currency."""
-	totals = frappe.db.get_value(
-		doctype, name, ["currency", "total_taxes_and_charges", "grand_total"], as_dict=True
-	)
+	"""The fees on the reference, in the reference's currency, and what an invoice still owes."""
+	fields = ["currency", "total_taxes_and_charges", "grand_total"]
+	if doctype == "Sales Invoice":
+		fields.extend(["outstanding_amount", "party_account_currency"])
+	totals = frappe.db.get_value(doctype, name, fields, as_dict=True)
 	if not totals:
 		return {}
 	# get_all: the payer is a guest; the signed link already limits this to their Payment Entry
@@ -134,7 +169,7 @@ def _fee_lines(doctype, name):
 		fields=["item_name", "qty", "amount"],
 		order_by="idx asc",
 	)
-	return {
+	fees = {
 		"lines": [
 			frappe._dict(
 				item_name=row.item_name,
@@ -148,6 +183,14 @@ def _fee_lines(doctype, name):
 		else None,
 		"total": fmt_money(totals.grand_total, currency=totals.currency),
 	}
+	if doctype == "Sales Invoice":
+		# today's balance, so a receipt printed again later shows what is owed then;
+		# ERPNext keeps it in the receivable account's currency, not the invoice's
+		fees["balance_due"] = fmt_money(
+			max(flt(totals.outstanding_amount), 0), currency=totals.party_account_currency or totals.currency
+		)
+		fees["balance_as_on"] = formatdate(nowdate())
+	return fees
 
 
 def _company_address(company):
